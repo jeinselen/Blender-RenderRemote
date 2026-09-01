@@ -61,10 +61,8 @@ Render Remote was originally a feature inside [Launch Render Kit](https://github
 
 ## Installation via Download:
 
-- Download the extension .zip file
+- Download the extension .zip
 - Drag-and-drop the file into Blender
-
-
 
 These latter two methods will not connect to the centralised repository here on GitHub and updates will not be automatically available. If you don't need easy updates, don't want GitHub servers to be pinged when you start up Blender, or would just like to try some extensions without adding yet another repository to your Blender settings, this is the option for you.
 
