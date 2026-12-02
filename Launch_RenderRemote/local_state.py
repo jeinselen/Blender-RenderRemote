@@ -11,8 +11,8 @@ except ImportError:
 	bpy = None
 
 
-_LOCAL_SETTINGS_FILENAME = "RenderKit_Settings.json"
-_LOCAL_CACHE_DIRECTORY_NAME = "RenderKit_Cache"
+_LOCAL_SETTINGS_FILENAME = "render_remote_settings.json"
+_LOCAL_CACHE_DIRECTORY_NAME = "render_remote_cache"
 
 
 def _fallback_blender_user_root():

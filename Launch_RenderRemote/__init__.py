@@ -11,23 +11,24 @@ from .paths import (FileFilter, PathSecurityError, normalize_relative_path, rela
 from .protocol import (ProtocolError, error_response, recv_file, recv_message, send_file, send_message, validate_message)
 from .handlers import (cleanup_on_exit, cleanup_on_load_pre, reset_connection_status_on_load, shutdown)
 from . import utility_panel
-from .ui import (SyncFileInfo, RemoteNodeProperties, RemoteRuntimeState,
+from .ui import (RENDER_REMOTE_PG_sync_file, RENDER_REMOTE_PG_remote_node,
+	RENDER_REMOTE_PG_runtime_state,
 	initialize_remote_runtime_state, start_connection_health_monitor,
-	REMOTERENDER_OT_StartDiscovery, REMOTERENDER_OT_StopDiscovery,
-	REMOTERENDER_OT_ScanNetwork, REMOTERENDER_OT_ConnectNode,
-	REMOTERENDER_OT_DisconnectNode, REMOTERENDER_OT_ConnectManual,
-	REMOTERENDER_OT_ScanProject, REMOTERENDER_OT_SyncFiles,
-	REMOTERENDER_OT_SelectAllSyncFiles, REMOTERENDER_OT_DeselectAllSyncFiles,
-	REMOTERENDER_OT_ClearCache, REMOTERENDER_OT_StartRemoteRender,
-	REMOTERENDER_OT_CancelRemoteRender, REMOTERENDER_OT_CancelLocalRender,
-	REMOTERENDER_PT_MainPanel)
+	RENDER_REMOTE_OT_start_discovery, RENDER_REMOTE_OT_stop_discovery,
+	RENDER_REMOTE_OT_scan_network, RENDER_REMOTE_OT_connect_node,
+	RENDER_REMOTE_OT_disconnect_node, RENDER_REMOTE_OT_connect_manual,
+	RENDER_REMOTE_OT_scan_project, RENDER_REMOTE_OT_sync_files,
+	RENDER_REMOTE_OT_select_all_sync_files, RENDER_REMOTE_OT_deselect_all_sync_files,
+	RENDER_REMOTE_OT_clear_cache, RENDER_REMOTE_OT_start_remote_render,
+	RENDER_REMOTE_OT_cancel_remote_render, RENDER_REMOTE_OT_cancel_local_render,
+	VIEW3D_PT_render_remote)
 
 
 
 ###########################################################################
 # Global user preferences
 
-class RenderRemotePreferences(bpy.types.AddonPreferences):
+class RENDER_REMOTE_AP_preferences(bpy.types.AddonPreferences):
 	bl_idname = __package__
 	
 	def update_remote_category(self, context):
@@ -114,28 +115,28 @@ _is_registered = False
 _atexit_registered = False
 
 classes = (
-	RenderRemotePreferences,
-	SyncFileInfo,
-	RemoteNodeProperties,
-	RemoteRuntimeState,
-	REMOTERENDER_OT_StartDiscovery,
-	REMOTERENDER_OT_StopDiscovery,
-	REMOTERENDER_OT_ScanNetwork,
-	REMOTERENDER_OT_ConnectNode,
-	REMOTERENDER_OT_DisconnectNode,
-	REMOTERENDER_OT_ConnectManual,
-	REMOTERENDER_OT_ScanProject,
-	REMOTERENDER_OT_SyncFiles,
-	REMOTERENDER_OT_SelectAllSyncFiles,
-	REMOTERENDER_OT_DeselectAllSyncFiles,
-	REMOTERENDER_OT_ClearCache,
-	REMOTERENDER_OT_StartRemoteRender,
-	REMOTERENDER_OT_CancelRemoteRender,
-	REMOTERENDER_OT_CancelLocalRender,
+	RENDER_REMOTE_AP_preferences,
+	RENDER_REMOTE_PG_sync_file,
+	RENDER_REMOTE_PG_remote_node,
+	RENDER_REMOTE_PG_runtime_state,
+	RENDER_REMOTE_OT_start_discovery,
+	RENDER_REMOTE_OT_stop_discovery,
+	RENDER_REMOTE_OT_scan_network,
+	RENDER_REMOTE_OT_connect_node,
+	RENDER_REMOTE_OT_disconnect_node,
+	RENDER_REMOTE_OT_connect_manual,
+	RENDER_REMOTE_OT_scan_project,
+	RENDER_REMOTE_OT_sync_files,
+	RENDER_REMOTE_OT_select_all_sync_files,
+	RENDER_REMOTE_OT_deselect_all_sync_files,
+	RENDER_REMOTE_OT_clear_cache,
+	RENDER_REMOTE_OT_start_remote_render,
+	RENDER_REMOTE_OT_cancel_remote_render,
+	RENDER_REMOTE_OT_cancel_local_render,
 )
 
 # Registered from the tab category set in the extension preferences
-panels = [REMOTERENDER_PT_MainPanel]
+panels = [VIEW3D_PT_render_remote]
 
 def register():
 	global _is_registered, _atexit_registered
@@ -158,12 +159,12 @@ def register():
 		pass
 	
 	# Register transient runtime collections on WindowManager so Render Remote does not dirty .blend files.
-	if not hasattr(bpy.types.WindowManager, 'remote_render_discovered_nodes'):
-		bpy.types.WindowManager.remote_render_discovered_nodes = bpy.props.CollectionProperty(type=RemoteNodeProperties)
-	if not hasattr(bpy.types.WindowManager, 'remote_render_sync_files'):
-		bpy.types.WindowManager.remote_render_sync_files = bpy.props.CollectionProperty(type=SyncFileInfo)
-	if not hasattr(bpy.types.WindowManager, 'remote_render_state'):
-		bpy.types.WindowManager.remote_render_state = bpy.props.PointerProperty(type=RemoteRuntimeState)
+	if not hasattr(bpy.types.WindowManager, 'render_remote_discovered_nodes'):
+		bpy.types.WindowManager.render_remote_discovered_nodes = bpy.props.CollectionProperty(type=RENDER_REMOTE_PG_remote_node)
+	if not hasattr(bpy.types.WindowManager, 'render_remote_sync_files'):
+		bpy.types.WindowManager.render_remote_sync_files = bpy.props.CollectionProperty(type=RENDER_REMOTE_PG_sync_file)
+	if not hasattr(bpy.types.WindowManager, 'render_remote_state'):
+		bpy.types.WindowManager.render_remote_state = bpy.props.PointerProperty(type=RENDER_REMOTE_PG_runtime_state)
 	initialize_remote_runtime_state(bpy.context)
 	start_connection_health_monitor()
 	
@@ -210,12 +211,12 @@ def unregister():
 	utility_panel.unregister_panels(panels)
 	
 	# Remove transient runtime collections
-	if hasattr(bpy.types.WindowManager, 'remote_render_discovered_nodes'):
-		del bpy.types.WindowManager.remote_render_discovered_nodes
-	if hasattr(bpy.types.WindowManager, 'remote_render_sync_files'):
-		del bpy.types.WindowManager.remote_render_sync_files
-	if hasattr(bpy.types.WindowManager, 'remote_render_state'):
-		del bpy.types.WindowManager.remote_render_state
+	if hasattr(bpy.types.WindowManager, 'render_remote_discovered_nodes'):
+		del bpy.types.WindowManager.render_remote_discovered_nodes
+	if hasattr(bpy.types.WindowManager, 'render_remote_sync_files'):
+		del bpy.types.WindowManager.render_remote_sync_files
+	if hasattr(bpy.types.WindowManager, 'render_remote_state'):
+		del bpy.types.WindowManager.render_remote_state
 	
 	# Unregister classes
 	for cls in reversed(classes):
@@ -236,7 +237,7 @@ def is_registered():
 def set_panel_category(category):
 	"""Update the 3D View panel category without registering Render Remote when disabled."""
 	if not _is_registered:
-		REMOTERENDER_PT_MainPanel.bl_category = category
+		VIEW3D_PT_render_remote.bl_category = category
 		return
 	
 	utility_panel.register_panels(panels)

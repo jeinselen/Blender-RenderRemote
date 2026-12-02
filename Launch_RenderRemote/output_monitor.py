@@ -28,7 +28,7 @@ class OutputFileMonitor:
 		self.output_roots = set()
 		self.known_files = {}
 		self.output_manifest = {}
-		self.sidecar_paths = set(file_sync_manager.get_renderkit_sidecar_candidates(self.blend_file_path))
+		self.sidecar_paths = set(file_sync_manager.get_external_sidecar_candidates(self.blend_file_path))
 		self.last_scan_time = 0.0
 		self.last_output_change = time.time()
 
@@ -141,12 +141,12 @@ class OutputFileMonitor:
 		if normalized_root and self._is_within_workspace(normalized_root):
 			self.output_roots.add(normalized_root)
 
-	def _refresh_renderkit_output_roots(self, scene):
+	def _refresh_external_output_roots(self, scene):
 		"""Retained for handler compatibility; the whole project cache is monitored."""
 		self._add_output_root(self.project_root)
 
 	def _iter_sidecar_files(self):
-		"""Yield RenderKit sidecar files such as the total render time log."""
+		"""Yield supported external sidecar files such as the total render time log."""
 		for file_path in sorted(self.sidecar_paths):
 			if (
 				os.path.isfile(file_path)
@@ -476,7 +476,7 @@ class OutputFileMonitor:
 		"""Attempt immediate capture of freshly written frame outputs"""
 		if not self.monitoring:
 			return
-		self._refresh_renderkit_output_roots(scene)
+		self._refresh_external_output_roots(scene)
 
 		def detect_frame_files():
 			time.sleep(1.0)
@@ -491,7 +491,7 @@ class OutputFileMonitor:
 			return
 
 		print("Render complete - monitoring post-processing outputs")
-		self._refresh_renderkit_output_roots(scene)
+		self._refresh_external_output_roots(scene)
 		self._scan_for_new_files()
 
 		def post_processing_monitor():

@@ -2,30 +2,26 @@ schema_version = "1.0.0"
 
 id = "Launch_Render_Remote"
 name = "Launch Render Remote"
-version = "0.3.0"
-tagline = "Distributed rendering on Blender instances across the local network"
+version = "0.4.0"
+tagline = "Distributed rendering across Blender instances on your LAN"
 maintainer = "John Einselen <jeinselen@gmail.com>"
-website = "https://github.com/jeinselen/Blender-RenderKit"
-type = "add-on"
-
-# https://docs.blender.org/manual/en/dev/advanced/extensions/tags.html
-tags = ["Pipeline", "Render", "Scene"]
-
-blender_version_min = "4.5.0"
-#blender_version_max = "5.9.9"
-
-# https://docs.blender.org/manual/en/dev/advanced/extensions/licenses.html
+website = "https://github.com/jeinselen/Blender-RenderRemote"
+support = "https://github.com/jeinselen/Blender-RenderRemote/issues"
 license = ["SPDX:GPL-3.0-or-later"]
+type = "add-on"
+tags = ["Pipeline", "Render", "Scene"]
+blender_version_min = "5.2.0"
 
-## Optional: add-ons can list which resources they will require:
-## * files (for access of any filesystem operations)
-## * network (for internet access)
-## * clipboard (to read and/or write the system clipboard)
-## * camera (to capture photos and videos)
-## * microphone (to capture audio)
-##
-## If using network, remember to also check `bpy.app.online_access`
-## https://docs.blender.org/manual/en/dev/advanced/extensions/addons.html#internet-access
 [permissions]
-network = "Discovery and render coordination with other Blender instances on the LAN"
 files = "Caching synced project files and rendered output"
+network = "Discover and coordinate renders with LAN Blender instances"
+
+[build]
+paths_exclude_pattern = [
+	"__pycache__/",
+	"*.pyc",
+	"/.git/",
+	"/*.zip",
+	".DS_Store",
+	"**/.DS_Store",
+]

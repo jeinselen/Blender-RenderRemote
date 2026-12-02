@@ -81,7 +81,7 @@ def raise_if_workflow_cancelled(cancel_event):
 
 def get_remote_props(context):
 	"""Return transient Render Remote workflow state."""
-	return context.window_manager.remote_render_state
+	return context.window_manager.render_remote_state
 
 def get_remote_preferences(context):
 	"""Return persistent Render Remote preferences."""
@@ -89,15 +89,29 @@ def get_remote_preferences(context):
 
 def get_discovered_nodes(context):
 	"""Return transient discovered-node storage that is not saved into blend files."""
-	return context.window_manager.remote_render_discovered_nodes
+	return context.window_manager.render_remote_discovered_nodes
 
 def get_sync_files(context):
 	"""Return transient sync-file storage that is not saved into blend files."""
-	return context.window_manager.remote_render_sync_files
+	return context.window_manager.render_remote_sync_files
 
 def get_remote_mode(context):
 	"""Return the host-local Render Remote operation mode."""
 	return get_remote_props(context).remote_mode
+
+def is_source_mode(context):
+	"""Return whether the current context is operating as a render source."""
+	try:
+		return get_remote_mode(context) == 'SOURCE'
+	except AttributeError:
+		return False
+
+def is_target_mode(context):
+	"""Return whether the current context is operating as a render target."""
+	try:
+		return get_remote_mode(context) == 'TARGET'
+	except AttributeError:
+		return False
 
 def get_remote_node_name():
 	"""Return the local machine name used for target discovery."""
@@ -156,7 +170,7 @@ def start_remote_render_progress_monitoring(target_node, cancel_event=None):
 			
 			status = update.get('status')
 			if status:
-				status_name = status.get('status', 'Unknown')
+				status_name = normalize_status_key(status.get('status', 'unknown'))
 				props.remote_render_status = status_name
 				props.remote_render_progress = status.get('progress', 0.0)
 				props.remote_render_elapsed_time = status.get('elapsed_time', 0.0)
@@ -172,14 +186,15 @@ def start_remote_render_progress_monitoring(target_node, cancel_event=None):
 				props.remote_render_error_message = sanitize_ui_message(update.get('render_error_message'))
 			
 			if update.get('render_status') is not None:
-				props.remote_render_status = update.get('render_status')
+				props.remote_render_status = normalize_status_key(update.get('render_status'))
 			
 			if update.get('sync_status') is not None:
 				val = update['sync_status']
 				if isinstance(val, tuple):
-					props.remote_sync_status, props.remote_sync_detail = val
+					props.remote_sync_status = normalize_status_key(val[0])
+					props.remote_sync_detail = val[1]
 				else:
-					props.remote_sync_status = val
+					props.remote_sync_status = normalize_status_key(val)
 					props.remote_sync_detail = ""
 			
 			if update.get('stop_monitor'):
@@ -460,14 +475,14 @@ def start_connection_health_monitor():
 # Property Groups for UI State
 # ----
 
-class SyncFileInfo(PropertyGroup):
+class RENDER_REMOTE_PG_sync_file(PropertyGroup):
 	"""Information about a file that needs syncing"""
 	file_path: StringProperty()
 	status: StringProperty()  # 'new', 'modified', 'deleted', 'external', 'missing'
 	size: IntProperty()
 	selected: BoolProperty(default=True)
 
-class RemoteNodeProperties(PropertyGroup):
+class RENDER_REMOTE_PG_remote_node(PropertyGroup):
 	"""Properties for remote node information"""
 	node_id: StringProperty(name="Node ID")
 	name: StringProperty(name="Node Name")
@@ -478,7 +493,7 @@ class RemoteNodeProperties(PropertyGroup):
 	is_connected: BoolProperty(name="Is Connected")
 	auth_token: StringProperty(name="Auth Token")
 
-class RemoteRuntimeState(PropertyGroup):
+class RENDER_REMOTE_PG_runtime_state(PropertyGroup):
 	"""Transient Render Remote state that should not be saved as preferences or project settings"""
 	remote_mode: EnumProperty(
 		name="Mode",
@@ -510,7 +525,7 @@ class RemoteRuntimeState(PropertyGroup):
 	remote_show_external_warning: BoolProperty(name="Show External Warning", default=False)
 	remote_missing_files_count: IntProperty(name="Missing Files Count", default=0)
 	remote_show_missing_warning: BoolProperty(name="Show Missing Warning", default=False)
-	remote_render_status: StringProperty(name="Render Status", default="Not Started")
+	remote_render_status: StringProperty(name="Render Status", default="not_started")
 	remote_render_progress: FloatProperty(name="Render Progress", default=0.0, min=0.0, max=100.0, subtype='PERCENTAGE')
 	remote_render_elapsed_time: FloatProperty(name="Elapsed Time", default=0.0)
 	remote_render_estimated_time: FloatProperty(name="Estimated Time Remaining", default=0.0)
@@ -744,12 +759,13 @@ def schedule_remote_status_update(sync_status=None, render_status=None, render_e
 		props = get_remote_props(context)
 		if sync_status is not None:
 			if isinstance(sync_status, tuple):
-				props.remote_sync_status, props.remote_sync_detail = sync_status
+				props.remote_sync_status = normalize_status_key(sync_status[0])
+				props.remote_sync_detail = sync_status[1]
 			else:
-				props.remote_sync_status = sync_status
+				props.remote_sync_status = normalize_status_key(sync_status)
 				props.remote_sync_detail = ""
 		if render_status is not None:
-			props.remote_render_status = render_status
+			props.remote_render_status = normalize_status_key(render_status)
 		if render_error_message is not None:
 			props.remote_render_error_message = sanitize_ui_message(render_error_message)
 		if monitor_render is not None:
@@ -757,6 +773,10 @@ def schedule_remote_status_update(sync_status=None, render_status=None, render_e
 		return None
 
 	timer_manager.register_timer(update, interval=0.1)
+
+def normalize_status_key(status):
+	"""Return a stable lowercase identifier for an internal status value."""
+	return re.sub(r'\s+', '_', str(status or '').strip().lower())
 
 def sanitize_ui_message(message):
 	"""Remove token-like strings and absolute paths from UI-facing messages"""
@@ -768,9 +788,9 @@ def sanitize_ui_message(message):
 
 def format_render_status_label(status):
 	"""Human-friendly render status labels for the UI"""
-	status_key = str(status or "").strip().lower()
+	status_key = normalize_status_key(status)
 	mapping = {
-		'not started': 'Not Started',
+		'not_started': 'Not Started',
 		'idle': 'Idle',
 		'preparing': 'Preparing',
 		'rendering': 'Rendering',
@@ -842,10 +862,14 @@ def draw_progress_indicator(layout, props):
 # Operators (keeping existing ones but simplifying some logic)
 # ----
 
-class REMOTERENDER_OT_StartDiscovery(Operator):
+class RENDER_REMOTE_OT_start_discovery(Operator):
 	bl_idname = "render_remote.start_discovery"
 	bl_label = "Allow Remote Rendering"
 	bl_description = "Start the LAN listening service that allows other computers to send remote render jobs"
+
+	@classmethod
+	def poll(cls, context):
+		return is_target_mode(context)
 
 	def execute(self, context):
 		prefs = context.preferences.addons[ADDON_PACKAGE].preferences
@@ -871,20 +895,28 @@ class REMOTERENDER_OT_StartDiscovery(Operator):
 		self.report({'INFO'}, f"Remote render target enabled for {node_name}")
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_StopDiscovery(Operator):
+class RENDER_REMOTE_OT_stop_discovery(Operator):
 	bl_idname = "render_remote.stop_discovery"
 	bl_label = "Stop Allowing Remote Rendering"
 	bl_description = "Stop the LAN listening service for incoming remote render jobs"
+
+	@classmethod
+	def poll(cls, context):
+		return is_target_mode(context)
 
 	def execute(self, context):
 		network_manager.stop_discovery_server()
 		self.report({'INFO'}, "Remote render target disabled")
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_ScanNetwork(Operator):
+class RENDER_REMOTE_OT_scan_network(Operator):
 	bl_idname = "render_remote.scan_network"
 	bl_label = "Scan Network"
 	bl_description = "Scan network for available remote render nodes"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		self.report({'INFO'}, "Scanning network for remote nodes...")
@@ -915,12 +947,16 @@ class REMOTERENDER_OT_ScanNetwork(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_ConnectNode(Operator):
+class RENDER_REMOTE_OT_connect_node(Operator):
 	bl_idname = "render_remote.connect_node"
 	bl_label = "Connect to Node"
 	bl_description = "Connect to selected remote node"
 
 	node_id: StringProperty()
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		from .constants import is_allowed_lan_ip
@@ -970,10 +1006,14 @@ class REMOTERENDER_OT_ConnectNode(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_DisconnectNode(Operator):
+class RENDER_REMOTE_OT_disconnect_node(Operator):
 	bl_idname = "render_remote.disconnect_node"
 	bl_label = "Disconnect"
 	bl_description = "Disconnect from remote node"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		props = get_remote_props(context)
@@ -982,15 +1022,19 @@ class REMOTERENDER_OT_DisconnectNode(Operator):
 		props.remote_sync_status = 'not_scanned'
 		props.remote_sync_detail = ""
 		props.remote_monitor_render = False
-		props.remote_render_status = "Not Started"
+		props.remote_render_status = "not_started"
 		props.remote_render_error_message = ""
 		self.report({'INFO'}, "Disconnected from remote node")
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_ConnectManual(Operator):
+class RENDER_REMOTE_OT_connect_manual(Operator):
 	bl_idname = "render_remote.connect_manual"
 	bl_label = "Connect"
 	bl_description = "Connect to manually entered IP address"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		from .constants import is_allowed_lan_ip
@@ -1060,10 +1104,14 @@ class REMOTERENDER_OT_ConnectManual(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_ScanProject(Operator):
+class RENDER_REMOTE_OT_scan_project(Operator):
 	bl_idname = "render_remote.scan_project"
 	bl_label = "Scan Project Dependencies"
 	bl_description = "Scan current project for all file dependencies and check sync status"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		props = get_remote_props(context)
@@ -1112,10 +1160,14 @@ class REMOTERENDER_OT_ScanProject(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_SyncFiles(Operator):
+class RENDER_REMOTE_OT_sync_files(Operator):
 	bl_idname = "render_remote.sync_files"
 	bl_label = "Sync Selected Files"
 	bl_description = "Sync selected files to remote node"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		props = get_remote_props(context)
@@ -1203,12 +1255,16 @@ class REMOTERENDER_OT_SyncFiles(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_StartRemoteRender(Operator):
+class RENDER_REMOTE_OT_start_remote_render(Operator):
 	bl_idname = "render_remote.start_remote_render"
 	bl_label = "Start Remote Render"
 	bl_description = "Start rendering on remote computer"
 
 	animation: BoolProperty(name="Animation", default=False)
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		props = get_remote_props(context)
@@ -1375,10 +1431,14 @@ class REMOTERENDER_OT_StartRemoteRender(Operator):
 		"""Start monitoring render progress and reconciling rendered outputs"""
 		start_remote_render_progress_monitoring(target_node)
 
-class REMOTERENDER_OT_CancelRemoteRender(Operator):
+class RENDER_REMOTE_OT_cancel_remote_render(Operator):
 	bl_idname = "render_remote.cancel_remote_render"
 	bl_label = "Cancel Remote Render"
 	bl_description = "Cancel rendering on remote computer"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		props = get_remote_props(context)
@@ -1415,10 +1475,14 @@ class REMOTERENDER_OT_CancelRemoteRender(Operator):
 
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_CancelLocalRender(Operator):
+class RENDER_REMOTE_OT_cancel_local_render(Operator):
 	bl_idname = "render_remote.cancel_local_render"
 	bl_label = "Cancel Render"
 	bl_description = "Cancel the render running on this target computer"
+
+	@classmethod
+	def poll(cls, context):
+		return is_target_mode(context)
 
 	def execute(self, context):
 		if not network_manager.is_rendering and render_manager.render_status not in {'preparing', 'rendering'}:
@@ -1429,27 +1493,35 @@ class REMOTERENDER_OT_CancelLocalRender(Operator):
 		self.report({'INFO'}, "Render cancelled on target")
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_SelectAllSyncFiles(Operator):
+class RENDER_REMOTE_OT_select_all_sync_files(Operator):
 	bl_idname = "render_remote.select_all_sync_files"
 	bl_label = "Select All"
 	bl_description = "Select all files for synchronization"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		for sync_file in get_sync_files(context):
 			sync_file.selected = True
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_DeselectAllSyncFiles(Operator):
+class RENDER_REMOTE_OT_deselect_all_sync_files(Operator):
 	bl_idname = "render_remote.deselect_all_sync_files"
 	bl_label = "Deselect All"
 	bl_description = "Deselect all files for synchronization"
+
+	@classmethod
+	def poll(cls, context):
+		return is_source_mode(context)
 
 	def execute(self, context):
 		for sync_file in get_sync_files(context):
 			sync_file.selected = False
 		return {'FINISHED'}
 
-class REMOTERENDER_OT_ClearCache(Operator):
+class RENDER_REMOTE_OT_clear_cache(Operator):
 	bl_idname = "render_remote.clear_cache"
 	bl_label = "Clear Local Cache"
 	bl_description = "Clear local cache directory"
@@ -1475,9 +1547,9 @@ class REMOTERENDER_OT_ClearCache(Operator):
 # UI Panels
 # ----
 
-class REMOTERENDER_PT_MainPanel(Panel):
+class VIEW3D_PT_render_remote(Panel):
 	bl_label = "Remote Render"
-	bl_idname = "REMOTERENDER_PT_main_panel"
+	bl_idname = "VIEW3D_PT_render_remote"
 	bl_description = 'Manage remote rendering options'
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
@@ -1859,7 +1931,7 @@ class REMOTERENDER_PT_MainPanel(Panel):
 			op.animation = True
 			
 			# Show error if available
-			if props.remote_render_status and props.remote_render_status != "Not Started" and props.remote_render_error_message:
+			if props.remote_render_status and props.remote_render_status != "not_started" and props.remote_render_error_message:
 				status_box = box.box()
 				if str(props.remote_render_status).lower() == 'cancelled':
 					status_box.label(text=props.remote_render_error_message, icon='INFO')

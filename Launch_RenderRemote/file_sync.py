@@ -38,8 +38,8 @@ class FileSyncManager:
 		except (PathSecurityError, OSError, ValueError):
 			return False
 
-	def _get_renderkit_sidecar_names(self, blend_file_path):
-		"""Return RenderKit-managed sidecar file names for a blend file."""
+	def _get_external_sidecar_names(self, blend_file_path):
+		"""Return supported external sidecar file names for a blend file."""
 		project_name = os.path.splitext(os.path.basename(blend_file_path))[0]
 		sidecar_names = {"RenderKit-TotalTime.txt", "ProductionKit-Palette.txt"}
 
@@ -54,8 +54,8 @@ class FileSyncManager:
 
 		return sorted(name for name in sidecar_names if name)
 
-	def get_renderkit_sidecar_candidates(self, blend_file_path=None):
-		"""Return RenderKit-managed sidecar paths, whether or not they exist yet."""
+	def get_external_sidecar_candidates(self, blend_file_path=None):
+		"""Return supported external sidecar paths, whether or not they exist yet."""
 		if not blend_file_path:
 			blend_file_path = bpy.data.filepath
 		if not blend_file_path:
@@ -64,18 +64,18 @@ class FileSyncManager:
 		project_root = self.get_project_root(blend_file_path)
 		blend_dir = os.path.dirname(os.path.abspath(blend_file_path))
 		sidecar_paths = []
-		for sidecar_name in self._get_renderkit_sidecar_names(blend_file_path):
+		for sidecar_name in self._get_external_sidecar_names(blend_file_path):
 			candidate = os.path.join(blend_dir, sidecar_name)
 			if self.validate_file_scope(candidate, project_root):
 				sidecar_paths.append(str(Path(candidate).resolve(strict=False)))
 
 		return sorted(set(sidecar_paths))
 
-	def get_renderkit_sidecar_paths(self, blend_file_path=None):
-		"""Return existing RenderKit-managed sidecar files that should travel with the project."""
+	def get_external_sidecar_paths(self, blend_file_path=None):
+		"""Return existing external sidecar files that should travel with the project."""
 		return [
 			sidecar_path
-			for sidecar_path in self.get_renderkit_sidecar_candidates(blend_file_path)
+			for sidecar_path in self.get_external_sidecar_candidates(blend_file_path)
 			if os.path.isfile(sidecar_path)
 		]
 
@@ -223,9 +223,9 @@ class FileSyncManager:
 			dependencies['internal'].append(blend_file_path)
 			dependencies['roles'][blend_file_path] = 'blend'
 
-		for sidecar_path in self.get_renderkit_sidecar_paths(blend_file_path):
+		for sidecar_path in self.get_external_sidecar_paths(blend_file_path):
 			dependencies['internal'].append(sidecar_path)
-			dependencies['roles'][sidecar_path] = 'renderkit_sidecar'
+			dependencies['roles'][sidecar_path] = 'external_sidecar'
 
 		# Collect all file references from Blender
 		file_references = {}

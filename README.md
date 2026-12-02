@@ -2,7 +2,7 @@
 
 Render Remote offloads rendering from one Blender instance (the **source**) to another Blender instance on the same local network (the **target**), syncing the project and its dependencies, running the render remotely, and streaming the output back.
 
-Render Remote was originally a feature inside [Launch Render Kit](https://github.com/jeinselen/Blender-RenderKit) and is now a stand-alone extension. The codebase is largely generated, and should not be explicitly trusted. Use at your own risk and only on a safe local network.
+Render Remote was originally a feature inside [Launch Render Kit](https://github.com/jeinselen/Blender-RenderKit) and is now a stand-alone extension. It transfers `.blend` project data and rendered outputs between user-selected Blender instances on a local network. Use it only with peers you trust.
 
 ## Features:
 
@@ -10,7 +10,7 @@ Render Remote was originally a feature inside [Launch Render Kit](https://github
 
   - Automatically discovers other Blender instances running Render Remote on the local network, or connect manually by IP address and port
 
-- ### Sorta-Secure Connections
+- ### Authenticated LAN Connections
 
   - Connections are authenticated with a shared passcode (PBKDF2 challenge/response) and are restricted to LAN addresses only (loopback, private, and link-local ranges)
   - Blender stores protected passwords as plain text, so this is more about the formality than real security
@@ -21,8 +21,7 @@ Render Remote was originally a feature inside [Launch Render Kit](https://github
 
 - ### Remote Rendering
 
-  - Starts a render on the target machine and monitors progress, then syncs rendered output back to the source
-  - Additional files generated during and after rendering, such as FFmpeg outputs from a rendered sequence, will most likely fail to transfer back, but it tries
+  - Starts a render on the target machine and monitors progress, then syncs rendered output files back to the source
 
 - ### Source / Target Modes
 

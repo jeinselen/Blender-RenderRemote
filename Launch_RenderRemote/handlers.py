@@ -38,21 +38,21 @@ def reset_connection_status_on_load(dummy):
 	try:
 		context = bpy.context
 
-		if hasattr(context.window_manager, 'remote_render_discovered_nodes'):
-			for node in context.window_manager.remote_render_discovered_nodes:
+		if hasattr(context.window_manager, 'render_remote_discovered_nodes'):
+			for node in context.window_manager.render_remote_discovered_nodes:
 				node.is_connected = False
 				node.auth_token = ""
 
-		if hasattr(context.window_manager, 'remote_render_state'):
-			state = context.window_manager.remote_render_state
-			state.remote_sync_status = "Not Scanned"
-			state.remote_render_status = "Not Started"
+		if hasattr(context.window_manager, 'render_remote_state'):
+			state = context.window_manager.render_remote_state
+			state.remote_sync_status = "not_scanned"
+			state.remote_render_status = "not_started"
 			state.remote_monitor_render = False
 			from .ui import initialize_remote_runtime_state
 			initialize_remote_runtime_state(context)
 
-		if hasattr(context.window_manager, 'remote_render_sync_files'):
-			context.window_manager.remote_render_sync_files.clear()
+		if hasattr(context.window_manager, 'render_remote_sync_files'):
+			context.window_manager.render_remote_sync_files.clear()
 
 		if network_manager:
 			network_manager.revoke_auth_sessions()
